@@ -44,6 +44,29 @@ button[data-baseweb="tab"] p { font-size: 1.05rem; }
 [data-testid="stMetricValue"] { font-size: 1.6rem; }
 </style>""", unsafe_allow_html=True)
 
+# Light mode flips the whole dark design, tables and charts included, keeping the hues. Pictures and
+# the main buttons are flipped back. It is per visitor and keeps the loaded data.
+LIGHT_CSS = """<style>
+html { filter: invert(1) hue-rotate(180deg); background: #0a0a0b; }
+img, video, [data-testid="stBaseButton-primary"] { filter: invert(1) hue-rotate(180deg); }
+/* This pink shows as a readable crimson once flipped. */
+button[data-baseweb="tab"][aria-selected="true"] p { color: #ff8c9d !important; }
+[data-baseweb="tab-highlight"] { background-color: #ff8c9d !important; }
+</style>"""
+
+
+def switch_theme() -> None:
+    st.session_state.light = not st.session_state.get("light", False)
+
+
+light = st.session_state.get("light", False)
+# Always drawn, so the page below keeps its place (and the chosen tab) when the mode changes.
+st.markdown(LIGHT_CSS if light else "<style></style>", unsafe_allow_html=True)
+_, corner = st.columns([11, 1])
+corner.button("", key="theme-toggle", on_click=switch_theme, width="stretch",
+              icon=":material/dark_mode:" if light else ":material/light_mode:",
+              help="Switch to dark mode" if light else "Switch to light mode")
+
 
 def hero(title: str, text: str) -> None:
     st.markdown(f'<div class="hero"><h2 dir="auto">{escape(title)}</h2><p dir="auto">{escape(text)}</p></div>',
