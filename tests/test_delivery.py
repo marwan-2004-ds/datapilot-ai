@@ -118,7 +118,9 @@ def test_interface_transforms_and_opens_the_finder():
     assert not app.exception and not app.error
     assert app.session_state["package"]
     next(s for s in app.selectbox if s.label == "Step").set_value("Split a date").run()
+    app.selectbox(key="t-column").set_value("signup_date").run()
     next(b for b in app.button if "Add step" in b.label).click().run()
+    assert not app.error and len(app.session_state["steps"]) == 1
     next(b for b in app.button if "Use as my dataset" in b.label).click().run()
     assert not app.exception and app.session_state["name"].endswith("_transformed.csv")
     app.sidebar.radio[0].set_value("🔎 Find data (chat)").run()
