@@ -1,0 +1,10 @@
+__pycache__/
+.pytest_cache/
+outputs/
+inbox/
+*.joblib
+predictions.csv
+.env
+.streamlit/secrets.toml
+python_path.txt
+*.lnk
