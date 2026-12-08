@@ -1,5 +1,7 @@
 # DataPilot AI
 
+**[Try it live](https://datapilot-marwan.streamlit.app)**
+
 <img src="assets/icon.png" width="96" alt="DataPilot AI icon">
 
 Turn a raw CSV or Excel file into a quality report, cleaned data, charts, findings and a predictive model in one click, then automate it for every new file.
