@@ -12,7 +12,7 @@ import joblib
 import pandas as pd
 import streamlit as st
 
-from datapilot import (cleaning, compare, decide, discovery, export, gallery, privacy, profiling, transform,
+from datapilot import (cleaning, explore, lab_ui, compare, decide, discovery, export, gallery, privacy, profiling, transform,
                        viz)
 from datapilot.assistant import ClaudeAssistant, OfflineAssistant
 from datapilot.drift import drift_report
@@ -331,6 +331,39 @@ with overview:
 with visual:
     plot_data = result.cleaned if result else cleaning.apply_recipe(raw, cleaning.structural_only(
         cleaning.suggest_recipe(raw)))[0]
+    mine_tab, library_tab = st.tabs(["🎯 Plot my features", "📚 Chart library"])
+with mine_tab:
+    types = explore.feature_types(plot_data)
+    picked = st.multiselect(f"Features to plot (1, 2, 3 or up to {explore.MAX_FEATURES})", list(types),
+                            max_selections=explore.MAX_FEATURES, key="f-features",
+                            format_func=lambda c: f"{c} ({types[c]})",
+                            help="The first number chosen goes on the X axis.")
+    plots = explore.options(plot_data, picked)
+    if not picked:
+        st.info("Choose one or more features, then choose how to draw them.")
+    elif not plots:
+        st.warning("No plot suits this mix. Remove or change a feature.")
+    else:
+        first, second = st.columns([2, 1])
+        plot = first.selectbox(f"Plot type ({len(plots)} suit these features)", plots, key="f-plot")
+        how = second.selectbox("Summary", viz.AGGREGATIONS, key="f-agg") if plot in explore.SUMMARISED else "mean"
+        try:
+            figure = explore.draw(plot_data, picked, plot, how)
+        except Exception as error:
+            st.warning(str(error))
+        else:
+            show(figure, "features")
+            st.download_button("⬇️ Download this plot", viz.dark(figure).to_html(include_plotlyjs="cdn"),
+                               "my_plot.html", "text/html", key="f-download")
+        if len(plots) > 1 and st.toggle("Show all suitable plots", key="f-all"):
+            grid = st.columns(2)
+            for index, other in enumerate(plots):
+                with grid[index % 2]:
+                    try:
+                        show(explore.draw(plot_data, picked, other), f"f-all-{other}")
+                    except Exception as error:
+                        st.caption(f"{other}: {error}")
+with library_tab:
     available = gallery.columns_for(plot_data)
     st.subheader(f"Chart library: {len(gallery.CHARTS)} chart types")
     first, second = st.columns([1, 2])
@@ -478,6 +511,15 @@ with charts:
         st.info("Run the full analysis to generate charts automatically.")
 
 with model_tab:
+    automatic_ml, own_ml = st.tabs(["Automatic (best model)", "🧪 Choose my model"])
+with deep_tab:
+    automatic_net, own_net = st.tabs(["Automatic network", "🧠 Design my network"])
+with own_ml:
+    lab_ui.render_ml(raw, st.session_state.fingerprint)
+with own_net:
+    lab_ui.render_network(raw, st.session_state.fingerprint)
+
+with automatic_ml:
     if not result:
         st.info("Choose a column to predict and run the full analysis.")
     elif not result.model:
@@ -503,7 +545,7 @@ with model_tab:
         joblib.dump(model, buffer)
         st.download_button("⬇️ Trained model", buffer.getvalue(), "model.joblib")
 
-with deep_tab:
+with automatic_net:
     if not (result and result.model and "deep" in result.model.evaluation):
         st.info("Choose a column to predict and run the full analysis.")
     else:

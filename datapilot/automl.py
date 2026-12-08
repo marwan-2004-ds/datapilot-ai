@@ -161,10 +161,15 @@ def _deep(kind):
 class DeepClassifier(ClassifierMixin, BaseEstimator):
     """Deep network on numbered classes: scikit-learn's early stopping fails on text labels."""
 
+    def __init__(self, settings=None):
+        self.settings = settings
+
     def fit(self, X, y):
         self.encoder_ = LabelEncoder().fit(y)
         self.classes_ = self.encoder_.classes_
-        self.network_ = _deep(MLPClassifier).fit(X, self.encoder_.transform(y))
+        settings = getattr(self, "settings", None)
+        network = MLPClassifier(**settings) if settings else _deep(MLPClassifier)
+        self.network_ = network.fit(X, self.encoder_.transform(y))
         return self
 
     def predict_proba(self, X):
@@ -197,8 +202,9 @@ def _candidates(task: str) -> dict:
     }
 
 
-def train(df: pd.DataFrame, target: str, recipe: list[dict] | None = None) -> ModelResult:
-    """Train on raw data. Only structural cleaning happens before the train/test split."""
+def prepare_training(df: pd.DataFrame, target: str, recipe: list[dict] | None = None,
+                     task: str | None = None, columns: list[str] | None = None):
+    """Rows, inputs and answer ready for training, with notes about everything left out."""
     if target not in df:
         raise ValueError(f"Target column '{target}' does not exist.")
     recipe = cleaning.structural_only(recipe if recipe is not None else cleaning.suggest_recipe(df))
@@ -215,7 +221,12 @@ def train(df: pd.DataFrame, target: str, recipe: list[dict] | None = None) -> Mo
         data = data.sample(MAX_TRAIN_ROWS, random_state=42).reset_index(drop=True)
         notes.append(f"Trained on a random sample of {MAX_TRAIN_ROWS:,} rows.")
 
-    task = detect_task(data[target])
+    task = task or detect_task(data[target])
+    if task == REGRESSION:
+        numbers = p.to_numeric(data[target])
+        if numbers.notna().mean() < 0.9:
+            raise ValueError(f"Regression needs a numeric column; '{target}' is text. Use classification.")
+        data = data.assign(**{target: numbers})[numbers.notna()].reset_index(drop=True)
     if task == CLASSIFICATION:
         counts = data[target].value_counts()
         rare = counts[counts < 5].index
@@ -235,6 +246,10 @@ def train(df: pd.DataFrame, target: str, recipe: list[dict] | None = None) -> Mo
     skipped = [c for c in kinds if c not in features]
     if skipped:
         notes.append(f"Ignored identifier, free-text or constant columns: {', '.join(skipped)}.")
+    if columns is not None:
+        features = {c: k for c, k in features.items() if c in columns}
+        if not features:
+            raise ValueError("Choose at least one usable input column.")
     X = _prepare_features(data, features)
     leaks = _find_leaks(X, y, features, task)
     if leaks:
@@ -243,6 +258,13 @@ def train(df: pd.DataFrame, target: str, recipe: list[dict] | None = None) -> Mo
         X = X.drop(columns=leaks)
     if not features:
         raise ValueError("No usable feature columns remain for modelling.")
+
+    return data, X, y, features, task, notes, recipe
+
+
+def train(df: pd.DataFrame, target: str, recipe: list[dict] | None = None) -> ModelResult:
+    """Train on raw data. Only structural cleaning happens before the train/test split."""
+    data, X, y, features, task, notes, recipe = prepare_training(df, target, recipe)
 
     stratify = y if task == CLASSIFICATION else None
     X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42, stratify=stratify)

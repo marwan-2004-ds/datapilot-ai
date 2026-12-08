@@ -17,6 +17,10 @@ Turn a raw CSV or Excel file into a quality report, cleaned data, charts, findin
 The Power BI project has not yet been opened in Power BI Desktop; the ZIP includes a manual fallback.
 
 ## Features
+
+- **Model lab**: choose regression, classification or clustering, pick the algorithm and its settings, and compare your runs.
+- **Network designer**: choose layers, neurons, activation, optimizer, learning rate and epochs.
+- **Plot my features**: pick one, two, three or more columns and choose from the plots that suit them.
 - **Data quality**: type detection, quality score, replayable JSON cleaning recipe
 - **Analysis**: plain-language findings, automatic and custom charts, anomaly detection (Isolation Forest)
 - **AutoML**: baseline vs. linear vs. random forest vs. gradient boosting vs. a small neural network, held-out metrics, permutation importance
