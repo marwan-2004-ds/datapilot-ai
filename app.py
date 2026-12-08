@@ -18,6 +18,7 @@ from datapilot.assistant import ClaudeAssistant, OfflineAssistant
 from datapilot.drift import drift_report
 from datapilot.forecast import forecast, forecast_chart
 from datapilot.loading import load_data
+from datapilot import powerbi
 from datapilot.pipeline import run_pipeline
 from datapilot.sample import make_sample
 
@@ -155,6 +156,8 @@ with st.sidebar:
     else:
         st.session_state.pop("last_upload", None)
     autopilot = st.toggle("Autopilot", help="Run the whole analysis as soon as data arrives.")
+    power_bi = powerbi.find()  # only on a computer that has Power BI Desktop
+    open_after = bool(power_bi) and st.toggle("Open Power BI after analysis", key="open-power-bi")
 
     st.divider()
     api_key = st.text_input("Anthropic API key (optional)", type="password",
@@ -289,6 +292,8 @@ if clicked or (autopilot and "result" not in st.session_state):
         log_box.update(label="The analysis stopped", state="error")
     else:
         log_box.update(label="Analysis complete", state="complete", expanded=False)
+        if open_after:
+            st.session_state.open_now = True
     bar.empty()
 
 result = st.session_state.get("result")
@@ -302,6 +307,16 @@ if result and "package" in st.session_state:
                       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", width="stretch")
     c.download_button("🌐 Web report", st.session_state.web, f"{stem}_report.html", "text/html", width="stretch")
     st.caption("The Power BI project is inside the ZIP, in the powerbi folder.")
+    if power_bi:
+        asked = st.button("📊 Open in Power BI", width="stretch", key="power-bi")
+        if st.session_state.pop("open_now", False) or asked:
+            try:
+                project = powerbi.open_project(result.cleaned, result.name, power_bi)
+            except Exception as error:
+                st.error(f"Could not open Power BI: {error}")
+            else:
+                st.info("Power BI is opening (about a minute). When it appears, press **Refresh now** "
+                        f"to load the data. Saved in: {project.parent}")
 
 # Five plain choices first; the detail sits inside each one.
 results_group, visual, shape, models_group, chat, automate = st.tabs(

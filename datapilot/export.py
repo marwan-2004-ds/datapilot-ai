@@ -227,13 +227,16 @@ def power_bi_files(frame: pd.DataFrame, name: str) -> dict[str, str]:
                                     "source": {"type": "m", "expression": query}}]}]}}
 
     visuals = [_visual("card", (20 + 320 * i, 20, 300, 130), {"Values": ("measure", m["name"])})
-               for i, m in enumerate(measures[:4])]
+               for i, m in enumerate([m for m in measures if not m["name"].startswith("Total of ")][:4])]
     categories = [c for c, k in p.detect_kinds(data).items() if k in (p.CATEGORICAL, p.BOOLEAN)]
     for index, column in enumerate(categories[:4]):
         box = (20 + 630 * (index % 2), 170 + 270 * (index // 2), 610, 255)
         visuals.append(_visual("clusteredColumnChart", box,
                                {"Category": ("column", column), "Y": ("measure", "Row count")}))
-    layout = {"config": json.dumps({"version": "5.43", "activeSectionIndex": 0}), "layoutOptimization": 0,
+    # Power BI Desktop refuses to load a report that does not name its base theme.
+    settings = {"version": "5.43", "activeSectionIndex": 0,
+                "themeCollection": {"baseTheme": {"name": "CY24SU10", "version": "5.43", "type": 2}}}
+    layout = {"config": json.dumps(settings), "layoutOptimization": 0,
               "sections": [{"name": "overview", "displayName": "Overview", "displayOption": 1, "width": 1280,
                             "height": 720, "config": "{}", "filters": "[]", "visualContainers": visuals}]}
 

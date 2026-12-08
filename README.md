@@ -16,7 +16,9 @@ Turn a raw CSV or Excel file into a quality report, cleaned data, charts, findin
 - **Analysis steps**: every operation done to the data, explained, in the app and in the reports.
 - **Autopilot** in the app, and `python -m datapilot watch` for folders.
 
-The Power BI project has not yet been opened in Power BI Desktop; the ZIP includes a manual fallback.
+- **Open in Power BI** (local app on Windows with Power BI Desktop): one button, or a sidebar switch to do it after each analysis. Press **Refresh now** in Power BI to load the data.
+
+Checked with Power BI Desktop 2.149 on the demo dataset; the ZIP also includes a manual fallback.
 
 ## Features
 
