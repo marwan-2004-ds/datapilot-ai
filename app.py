@@ -353,13 +353,16 @@ with overview:
         st.subheader("Cleaning applied")
         for line in result.cleaning_log:
             st.markdown(f"- {line}")
-        with st.expander(f"Every change, row by row ({len(result.changes):,})"):
-            st.caption("Row 1 is the first data row of your file. \"all\" means the whole column.")
-            st.dataframe(result.changes.head(1000), width="stretch", hide_index=True)
-            if len(result.changes) > 1000:
-                st.caption("The first 1,000 are shown. The download has all of them.")
-            st.download_button("⬇️ Changes (CSV)", result.changes.to_csv(index=False).encode("utf-8-sig"),
-                               "changes.csv", "text/csv")
+        # A server that has not restarted since an update can still hold an older result type.
+        changes = getattr(result, "changes", None)
+        if changes is not None:
+            with st.expander(f"Every change, row by row ({len(changes):,})"):
+                st.caption("Row 1 is the first data row of your file. \"all\" means the whole column.")
+                st.dataframe(changes.head(1000), width="stretch", hide_index=True)
+                if len(changes) > 1000:
+                    st.caption("The first 1,000 are shown. The download has all of them.")
+                st.download_button("⬇️ Changes (CSV)", changes.to_csv(index=False).encode("utf-8-sig"),
+                                   "changes.csv", "text/csv")
         downloads = st.columns(2)
         downloads[0].download_button("⬇️ HTML report", st.session_state.get("web", ""), "report.html", "text/html",
                                      width="stretch")
