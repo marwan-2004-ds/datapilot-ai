@@ -101,6 +101,7 @@ def excel_report(result) -> bytes:
 
     _table(book.create_sheet("Columns"), pd.DataFrame(result.profile["columns"]).astype(str))
     _table(book.create_sheet("Cleaning log"), pd.DataFrame({"step": result.cleaning_log}))
+    _table(book.create_sheet("Changed cells"), result.changes.head(EXCEL_ROWS))
 
     categories = [c for c, k in p.detect_kinds(result.cleaned).items() if k in (p.CATEGORICAL, p.BOOLEAN)]
     if categories:
@@ -274,6 +275,7 @@ def delivery_package(result) -> bytes:
         archive.writestr("report.xlsx", excel_report(result))
         archive.writestr("analysis_steps.md", story.as_text(result.steps))
         archive.writestr("cleaned.csv", result.cleaned.to_csv(index=False).encode("utf-8-sig"))
+        archive.writestr("changes.csv", result.changes.to_csv(index=False).encode("utf-8-sig"))
         archive.writestr("recipe.json", json.dumps(result.recipe, indent=2, ensure_ascii=False))
         archive.writestr("summary.json", json.dumps(result.summary(), indent=2, ensure_ascii=False))
         if result.model:

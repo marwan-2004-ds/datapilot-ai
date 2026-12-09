@@ -14,6 +14,7 @@ Turn a raw CSV or Excel file into a quality report, cleaned data, charts, findin
 - **One ZIP**: Excel workbook with charts, web report, cleaned data, model card and a Power BI project (`.pbip`).
 - **Visualization**: a library of 47 chart types (comparison, distribution, relationship, time, part of a whole, flow, maps).
 - **Analysis steps**: every operation done to the data, explained, in the app and in the reports.
+- **Change log**: every cell and row the cleaning changed, with the value before and after (`changes.csv`).
 - **Autopilot** in the app, and `python -m datapilot watch` for folders.
 
 - **Open in Power BI** (local app on Windows with Power BI Desktop): one button, or a sidebar switch to do it after each analysis. Press **Refresh now** in Power BI to load the data.

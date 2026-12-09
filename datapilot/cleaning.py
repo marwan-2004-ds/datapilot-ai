@@ -112,15 +112,75 @@ _OPERATIONS = {
 }
 
 
-def apply_recipe(df: pd.DataFrame, recipe: list[dict]) -> tuple[pd.DataFrame, list[str]]:
+CHANGE_COLUMNS = ["row", "column", "before", "after", "reason"]
+
+
+def _entries(rows, column, before, after, reason) -> pd.DataFrame:
+    return pd.DataFrame({"row": [str(r) for r in rows], "column": str(column),
+                         "before": before, "after": after, "reason": reason}, columns=CHANGE_COLUMNS)
+
+
+def _text(values: pd.Series) -> list[str]:
+    return ["" if pd.isna(v) else str(v) for v in values]
+
+
+def _changes(old: pd.DataFrame, new: pd.DataFrame, step: dict, rows: pd.Series) -> list[pd.DataFrame]:
+    """What one step did, cell by cell. rows holds each line's number in the original data."""
+    op, found = step["op"], []
+    if op == "drop_duplicates":
+        keys = pd.util.hash_pandas_object(old, index=False)
+        first = rows.groupby(keys.values).transform("first")
+        for row, original in zip(rows[old.duplicated().values], first[old.duplicated().values]):
+            found.append(_entries([row], "(whole row)", "", "removed", f"Repeats row {original}"))
+        return found
+    for column in old.columns:
+        if column not in new:
+            found.append(_entries(["all"], column, "", "removed", "Column removed: constant or mostly empty"))
+            continue
+        before, after = old[column], new[column]
+        if op == "convert_types":
+            if before.dtype == after.dtype:
+                continue
+            kind = "dates" if pd.api.types.is_datetime64_any_dtype(after) else "numbers"
+            found.append(_entries(["all"], column, "text", kind, f"Column converted to {kind}"))
+            changed, reason = before.notna() & after.isna(), f"Could not be read as {kind}"
+        elif op == "impute":
+            changed = before.isna() & after.notna()
+            reason = f"Missing value filled with the {step['columns'].get(column, 'mode')}"
+        else:
+            changed = (before.notna() & (after.isna() | before.ne(after))).fillna(False).astype(bool)
+            reason = "Outlier clipped" if op == "clip_outliers" else "Spaces trimmed or empty marker cleared"
+        if changed.any():
+            olds, news = _text(before[changed]), _text(after[changed])
+            if op == "trim_text":  # quotes make the removed spaces visible
+                olds, news = [f'"{v}"' for v in olds], [f'"{v}"' if v else "" for v in news]
+            found.append(_entries(rows[changed.values], column, olds, news, reason))
+    return found
+
+
+def apply_recipe(df: pd.DataFrame, recipe: list[dict],
+                 changes: list | None = None) -> tuple[pd.DataFrame, list[str]]:
+    """Run the recipe. Pass a list as changes to also collect every change made."""
     df, log = df.copy(), []
+    rows = pd.Series(range(1, len(df) + 1))
     for step in recipe:
         operation = _OPERATIONS.get(step.get("op"))
         if operation is None:
             raise ValueError(f"Unknown cleaning step: {step.get('op')!r}")
+        old = df.copy() if changes is not None else None
         df, message = operation(df, step)
         log.append(message)
+        if changes is not None:
+            changes.extend(_changes(old, df, step, rows))
+            if step["op"] == "drop_duplicates":
+                rows = rows[~old.duplicated().values].reset_index(drop=True)
     return df, log
+
+
+def change_table(changes: list) -> pd.DataFrame:
+    if not changes:
+        return pd.DataFrame(columns=CHANGE_COLUMNS)
+    return pd.concat(changes, ignore_index=True)
 
 
 def structural_only(recipe: list[dict]) -> list[dict]:

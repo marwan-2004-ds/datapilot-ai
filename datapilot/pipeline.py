@@ -27,6 +27,7 @@ class RunResult:
     model_note: str
     seconds: float
     steps: list = field(default_factory=list)
+    changes: pd.DataFrame = field(default_factory=lambda: cleaning.change_table([]))
 
     def report_html(self) -> str:
         return report.build_report(self)
@@ -50,6 +51,7 @@ class RunResult:
         (folder / "report.html").write_text(self.report_html(), encoding="utf-8")
         (folder / "analysis_steps.md").write_text(story.as_text(self.steps), encoding="utf-8")
         self.cleaned.to_csv(folder / "cleaned.csv", index=False, encoding="utf-8-sig")
+        self.changes.to_csv(folder / "changes.csv", index=False, encoding="utf-8-sig")
         (folder / "recipe.json").write_text(json.dumps(self.recipe, indent=2, ensure_ascii=False), "utf-8")
         (folder / "summary.json").write_text(json.dumps(self.summary(), indent=2, ensure_ascii=False), "utf-8")
         if self.model:
@@ -72,7 +74,8 @@ def run_pipeline(df: pd.DataFrame, name: str = "dataset", target: str | None = "
     recipe = recipe if recipe is not None else cleaning.suggest_recipe(df, report_)
 
     progress(0.2, "Cleaning: text, types, repeated rows and missing values")
-    cleaned, log = cleaning.apply_recipe(df, recipe)
+    changes: list = []
+    cleaned, log = cleaning.apply_recipe(df, recipe, changes)
     kinds = profiling.detect_kinds(cleaned)
 
     if target == "auto":
@@ -102,7 +105,8 @@ def run_pipeline(df: pd.DataFrame, name: str = "dataset", target: str | None = "
     record = story.build(df, cleaned, report_, log, findings, anomalies, charts, model, note)
     progress(1.0, "Done")
     return RunResult(name, report_, recipe, log, cleaned, findings, charts, anomalies, model, note,
-                     round(time.time() - started, 1), record)
+                     round(time.time() - started, 1), record,
+                     cleaning.change_table(changes))
 
 
 def run_file(path: Path, output_root: Path, target: str | None = "auto",
